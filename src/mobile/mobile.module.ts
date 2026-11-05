@@ -27,5 +27,6 @@ import { ReportsModule } from '../reports/reports.module';
     }),
     AuthModule,
   ],
+  exports:[EmailService]
 })
 export class MobileModule {}

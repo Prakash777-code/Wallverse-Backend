@@ -8,7 +8,9 @@ export class ReportDto {
 
   @IsString()
   @IsNotEmpty()
-  @IsEnum(ReportCategory)
+  @IsEnum(ReportCategory, {
+    message: 'Invalid report category',
+  })
   category!: string;
 
   @IsString()

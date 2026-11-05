@@ -2,14 +2,19 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReportDto } from './dtos/report.dto';
 import { Prisma, ReportCategory } from '@prisma/client';
+import { EmailService } from '../mobile/auth/email.service';
 
 @Injectable()
 export class ReportsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private emailservice: EmailService,
+  ) {}
 
   async reportPost(reportDto: ReportDto, userId: number) {
     const { postId, category, description } = reportDto;
@@ -21,6 +26,14 @@ export class ReportsService {
     if (!isPost) {
       throw new BadRequestException('Post do not exists');
     }
+    const user = await this.prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+    });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
     console.log(postId, category, description, 'By ', userId);
     try {
       const report = await this.prisma.reports.create({
@@ -31,6 +44,22 @@ export class ReportsService {
           description: description,
         },
       });
+      try {
+        await this.emailservice.sendReportMail(
+          report.id,
+          Number(postId),
+          user.name,
+          category,
+          description,
+          report.created_at.toLocaleString('en-IN', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+            timeZone: 'Asia/Kolkata',
+          }),
+        );
+      } catch (e) {
+        console.log('ERROR WHILE SENDING REPORT MAIL');
+      }
       return {
         success: 'True',
         message: 'Post reported successfully',
@@ -43,6 +72,7 @@ export class ReportsService {
       ) {
         throw new ConflictException('Post was already reported by you');
       }
+      throw error;
     }
   }
 }
