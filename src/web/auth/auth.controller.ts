@@ -7,13 +7,11 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { RegisterDto } from './dto/register.dto';
-import { AuthService } from './auth.service';
-import { LoginDto } from './dto/login.dto';
 import type { Request, Response } from 'express';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
-import { ChangePasswordDto } from './dto/changePassword.dto';
-import { AuthGuard } from './auth.guard';
+import { AuthService } from '../../auth/authService';
+import { LoginDto } from '../../auth/dtos/login.dto';
+import { RegisterDto } from '../../auth/dtos/register.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -21,7 +19,7 @@ export class AuthController {
 
   @Post('register')
   async registerUser(@Body() registerDto: RegisterDto) {
-    return this.authService.registerUser(registerDto);
+    return this.authService.register(registerDto);
   }
 
   @Post('login')
@@ -43,7 +41,6 @@ export class AuthController {
       maxAge: 60 * 5 * 1000,
       path: '/',
     });
-
     res.cookie('refreshToken', result.refreshToken, {
       httpOnly: true,
       secure: true,
@@ -51,7 +48,6 @@ export class AuthController {
       maxAge: 60 * 60 * 24 * 7 * 1000,
       path: '/',
     });
-
     return {
       message: 'Logged in successfully',
     };
@@ -64,19 +60,17 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const refreshToken = request.cookies.refreshToken;
-    const result = await this.authService.refreshAcessToken(refreshToken);
-
-    response.cookie('accessToken', result.newAccessToken, {
+    const result = await this.authService.refreshToken(refreshToken);
+    response.cookie('accessToken', result.accessToken, {
       httpOnly: true,
       secure: true,
       sameSite: 'none',
       maxAge: 60 * 5 * 1000,
       path: '/',
     });
-
     return {
       message: 'Access token refreshed',
-      newAccessToken: result.newAccessToken,
+      newAccessToken: result.accessToken,
     };
   }
 
@@ -88,7 +82,6 @@ export class AuthController {
       sameSite: 'none',
       path: '/',
     });
-
     res.clearCookie('refreshToken', {
       httpOnly: true,
       secure: true,
@@ -98,36 +91,6 @@ export class AuthController {
     console.log('User logged out');
     return {
       message: 'Logged out successfully',
-    };
-  }
-
-  @Put('password')
-  @UseGuards(AuthGuard)
-  @Throttle({
-    default: {
-      limit: 2,
-      ttl: 60000,
-    },
-  })
-  async changePassowrd(
-    @Req() request: Request,
-    @Body() changePasswordDto: ChangePasswordDto,
-  ) {
-    return this.authService.changePassword(
-      request.user.userId,
-      changePasswordDto,
-    );
-  }
-
-  @Post('mobile/login')
-  async mobileLogin(@Body() loginDto: LoginDto) {
-    const res = await this.authService.login(loginDto);
-    const accessToken = res.accessToken;
-    const refreshToken = res.refreshToken;
-    return {
-      success: true,
-      accessToken: accessToken,
-      refreshToken: refreshToken,
     };
   }
 }

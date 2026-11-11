@@ -4,19 +4,18 @@ import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './jwtStrategy';
 import { PassportModule } from '@nestjs/passport';
 import { MobileAuthController } from './auth/mobileAuth.controller';
-import { MobileAuthService } from './auth/mobileAuthService';
-import { MobileWallpaperService } from './wallpaper/wallpaper.service';
+import { AuthService } from '../auth/authService';
 import { MobileWallpaperController } from './wallpaper/wallpaper.controller';
 import { CloudinaryModule } from '../cloudinary/cloudinary.module';
 import { EmailService } from './auth/email.service';
 import { AuthModule } from '../web/auth/auth.module';
 import { MobileReports } from './reports/reports.controller';
 import { ReportsModule } from '../reports/reports.module';
-
+import { WallpaperService } from '../wallpapers/wallpaper.service';
 
 @Module({
-  providers: [JwtStrategy,MobileAuthService,MobileWallpaperService,EmailService],
-  controllers: [MobileAuthController,MobileWallpaperController,MobileReports],
+  providers: [JwtStrategy, AuthService, WallpaperService, EmailService],
+  controllers: [MobileAuthController, MobileWallpaperController, MobileReports],
   imports: [
     PrismaModule,
     PassportModule,
@@ -27,6 +26,6 @@ import { ReportsModule } from '../reports/reports.module';
     }),
     AuthModule,
   ],
-  exports:[EmailService]
+  exports: [EmailService],
 })
 export class MobileModule {}

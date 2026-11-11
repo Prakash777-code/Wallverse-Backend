@@ -15,10 +15,8 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { PexelsQueryDto } from './dto/pexels.quer.dto';
-import { WallpaperService } from './wallpapers.service';
+import { GetWallpaperDto } from './dto/getWallpaper.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
-import type { Response } from 'express';
 import type { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -27,21 +25,37 @@ import { DeleteDownloadDto } from './dto/deleteDownload.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UploadDto } from './dto/upload.dto';
 import type {} from 'multer';
+import { WallpaperService } from '../../wallpapers/wallpaper.service';
+import { PassThrough } from 'stream';
 
-@Controller('pexels')
+@Controller('wallpaper')
 export class WallpapersController {
   constructor(
-    private pexlesService: WallpaperService,
+    private wallpaperService: WallpaperService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
   ) {}
 
   @Get()
   @SkipThrottle()
-  async getWallpapers(@Query() pexelsQueryDto: PexelsQueryDto) {
-    return this.pexlesService.getWallpapers(pexelsQueryDto);
+  async getWallpapers(@Query() pexelsQueryDto: GetWallpaperDto) {
+    console.log(pexelsQueryDto);
+    return this.wallpaperService.getWallpapers(pexelsQueryDto);
   }
 
-  @Get('download')
+  @Get('favourites')
+  @SkipThrottle()
+  async getFavouriteWallpapers(
+    @Res() @Req() request: Request,
+    page: number,
+    limit: number,
+  ) {
+    return this.wallpaperService.getFavourites(
+      request.user.userId,
+      page,
+      limit,
+    );
+  }
+  /*   @Get('download')
   @UseGuards(AuthGuard)
   async downloadImage(
     @Query('url') url: string,
@@ -57,11 +71,11 @@ export class WallpapersController {
     console.log('Photographer:', photographer);
     console.log('Reached download controller');
 
-    const image = await this.pexlesService.downloadImage(url);
+    const image = await this.wallpaperService.downloadImage(url);
 
     await this.cacheManager.del(`downloads:${request.user.userId}`);
 
-    await this.pexlesService.createDownload(
+    await this.wallpaperService.createDownload(
       request.user.userId,
       url,
       wallpaperId,
@@ -78,28 +92,28 @@ export class WallpapersController {
     });
 
     response.send(image);
-  }
+  } */
 
-  @Get('downloaded')
+  /* @Get('downloaded')
   @UseGuards(AuthGuard)
   async getDownloads(@Req() request: Request) {
     console.log('Reached download');
-    return this.pexlesService.getDownloads(request.user.userId);
-  }
+    return this.wallpaperService.getDownloads(request.user.userId);
+  } */
 
-  @Delete('download')
+  /*  @Delete('download')
   @UseGuards(AuthGuard)
   async removeDownloadImage(
     @Req() request: Request,
     @Body() dto: DeleteDownloadDto,
   ) {
     await this.cacheManager.del(`downloads:${request.user.userId}`);
-    return this.pexlesService.removeDownloadImage(
+    return this.wallpaperService.removeDownloadImage(
       request.user.userId,
       dto.wallpaperId,
       dto.imageUrl,
     );
-  }
+  } */
 
   @Post('upload')
   @Throttle({
@@ -127,20 +141,20 @@ export class WallpapersController {
     console.log('BODY:', uploadDto);
     console.log('USER:', req.user);
 
-    return this.pexlesService.uploadWallpaper(
+    return this.wallpaperService.uploadWallpaper(
       image,
       uploadDto,
       req.user.userId,
     );
   }
 
-  @Get('uploaded')
+  /* @Get('uploaded')
   @UseGuards(AuthGuard)
   async getAllUploadedWallpapers() {
-    return this.pexlesService.getAllUploadedWallpapers();
-  }
+    return this.wallpaperService.getAllUploadedWallpapers();
+  } */
 
-  @Delete('upload/:id')
+  /*  @Delete('upload/:id')
   @UseGuards(AuthGuard)
   async deleteUpload(
     @Param('id', ParseIntPipe) wallpaperId: number,
@@ -149,6 +163,6 @@ export class WallpapersController {
     console.log('Reached delete function');
     console.log('WallpaperId: ', wallpaperId);
     console.log('UserId: ', request.user.userId);
-    return this.pexlesService.deleteUpload(request.user.userId, wallpaperId);
-  }
+    return this.wallpaperService.deleteUpload(request.user.userId, wallpaperId);
+  } */
 }

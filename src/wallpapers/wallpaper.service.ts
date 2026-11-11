@@ -7,33 +7,47 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import { MobilePexelsQueryDto } from './dtos/query.dto';
+import { GetWallpaperDto } from './dtos/getWallpaper.dto';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { MobileFavouriteDto } from './dtos/favourite.dto';
 import { createHash } from 'node:crypto';
-import { CloudinaryService } from '../../cloudinary/cloudinary.service';
 import { MobileUploadDto } from './dtos/upload.dto';
 import { Prisma } from '@prisma/client';
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
-export class MobileWallpaperService {
+export class WallpaperService {
   constructor(
     private prisma: PrismaService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private cloudinaryService: CloudinaryService,
   ) {}
 
-  async getWallpapers(pexelsQueryDto: MobilePexelsQueryDto, userId: number) {
-    const { query, page = 1, perPage = 16 } = pexelsQueryDto;
+  async getWallpapers(pexelsQueryDto: GetWallpaperDto) {
+    const { device, query, page = 1, perPage = 16 } = pexelsQueryDto;
     if (!query) {
       throw new BadRequestException('Query is empty');
+    }
+    if (!device) {
+      throw new BadRequestException('Device is required');
     }
     if (page < 1 || perPage < 1) {
       throw new BadRequestException(
         'Page number and limit must be greater than 0',
       );
+    }
+    if (device !== 'mobile' && device !== 'web') {
+      throw new BadRequestException('Unsupported device');
+    }
+    const key = `wallpapers:device:${device}:query${query}:page:${page}:limit:${perPage}`;
+    const cachedData = await this.cacheManager.get(key);
+    if (cachedData) {
+      return {
+        source: 'Cache',
+        data: cachedData,
+      };
     }
     const normalizeQuery = query.toLowerCase().trim();
     const result = await fetch(
@@ -49,26 +63,40 @@ export class MobileWallpaperService {
     }
     const data = await result.json();
     const totalResults = data.total_results;
-    const key = `wallpapers:query${query}:page:${page}:limit:${perPage}`;
-    const cachedData = await this.cacheManager.get(key);
-    if (cachedData) {
-      return {
-        source: 'Cache',
-        data: cachedData,
-        totalResults: totalResults,
-      };
-    }
-    const wallpapers = data.photos.map((photo: any) => ({
+    const webWallpapers = data.photos.map((wallpaper: any) => ({
+      wallpaperId: wallpaper.id,
+      imageUrl: wallpaper.src.landscape,
+      photographer: wallpaper.photographer,
+    }));
+    const mobileWallpapers = data.photos.map((photo: any) => ({
       wallpaperId: photo.id,
       imageUrl: photo.src.portrait,
       photographer: photo.photographer,
     }));
-    await this.cacheManager.set(key, wallpapers, 30 * 60 * 1000);
-    return {
-      source: 'Database',
-      data: wallpapers,
+    const mobileRes = {
+      data: mobileWallpapers,
       totalResults: totalResults,
     };
+    const webRes = {
+      data: webWallpapers,
+      totalResults: totalResults,
+    };
+    if (device === 'mobile') {
+      await this.cacheManager.set(key, mobileRes, 30 * 60 * 10000);
+      console.log('GETTING MOBILE WALLPAPERS');
+      return {
+        success: true,
+        data: mobileRes,
+        totalResults: totalResults,
+      };
+    } else if (device === 'web') {
+      console.log('GETTING WEB WALLPAPERS');
+      await this.cacheManager.set(key, webRes, 30 * 60 * 1000);
+      return {
+        success: true,
+        data: webRes,
+      };
+    }
   }
 
   async getFavourites(userId: number, page: number, limit: number) {

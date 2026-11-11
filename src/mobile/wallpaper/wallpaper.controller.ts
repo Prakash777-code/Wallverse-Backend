@@ -12,30 +12,27 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { MobilePexelsQueryDto } from './dtos/query.dto';
-import { MobileWallpaperService } from './wallpaper.service';
+import { GetWallpaperDto } from '../../wallpapers/dtos/getWallpaper.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { AuthRequest } from '../authRequest';
-import { MobileFavouriteDto } from './dtos/favourite.dto';
+import { MobileFavouriteDto } from '../../wallpapers/dtos/favourite.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { MobileUploadDto } from './dtos/upload.dto';
+import { MobileUploadDto } from '../../wallpapers/dtos/upload.dto';
+import { WallpaperService } from '../../wallpapers/wallpaper.service';
 
 @Controller('mobile/wallpaper')
 @UseGuards(AuthGuard('jwt'))
 export class MobileWallpaperController {
-  constructor(private wallpaperService: MobileWallpaperService) {}
+  constructor(private wallpaperService: WallpaperService) {}
 
   @Get()
   @SkipThrottle()
   async getWallpapers(
-    @Query() pexelsQueryDto: MobilePexelsQueryDto,
+    @Query() pexelsQueryDto: GetWallpaperDto,
     @Req() request: AuthRequest,
   ) {
-    return this.wallpaperService.getWallpapers(
-      pexelsQueryDto,
-      request.user.userId,
-    );
+    return this.wallpaperService.getWallpapers(pexelsQueryDto);
   }
 
   @Get('favourites')
