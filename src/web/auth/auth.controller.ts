@@ -70,7 +70,6 @@ export class AuthController {
     });
     return {
       message: 'Access token refreshed',
-      newAccessToken: result.accessToken,
     };
   }
 

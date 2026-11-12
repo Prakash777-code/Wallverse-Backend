@@ -10,7 +10,7 @@ import {
 import { GetWallpaperDto } from './dtos/getWallpaper.dto';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
-import { MobileFavouriteDto } from './dtos/favourite.dto';
+import { AddToFavouriteDto } from './dtos/favourite.dto';
 import { createHash } from 'node:crypto';
 import { MobileUploadDto } from './dtos/upload.dto';
 import { Prisma } from '@prisma/client';
@@ -100,6 +100,7 @@ export class WallpaperService {
   }
 
   async getFavourites(userId: number, page: number, limit: number) {
+    console.log('CALLED GET FAVOURITES');
     if (page < 1 || limit < 1) {
       throw new BadRequestException(
         'Page number and limit must be greater than 0',
@@ -140,7 +141,7 @@ export class WallpaperService {
     };
   }
 
-  async favouriteWallpaper(userId: number, favouriteDto: MobileFavouriteDto) {
+  async favouriteWallpaper(userId: number, favouriteDto: AddToFavouriteDto) {
     const { wallpaperId, imageUrl, photographer } = favouriteDto;
     if (!wallpaperId || !imageUrl || !photographer) {
       throw new BadRequestException(

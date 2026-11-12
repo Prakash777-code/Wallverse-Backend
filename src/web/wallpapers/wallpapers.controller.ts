@@ -27,6 +27,7 @@ import { UploadDto } from './dto/upload.dto';
 import type {} from 'multer';
 import { WallpaperService } from '../../wallpapers/wallpaper.service';
 import { PassThrough } from 'stream';
+import { AddToFavouriteDto } from '../../wallpapers/dtos/favourite.dto';
 
 @Controller('wallpaper')
 export class WallpapersController {
@@ -44,17 +45,43 @@ export class WallpapersController {
 
   @Get('favourites')
   @SkipThrottle()
+  @UseGuards(AuthGuard)
   async getFavouriteWallpapers(
-    @Res() @Req() request: Request,
-    page: number,
-    limit: number,
+    @Req() request: Request,
+    @Query('page') page: number,
+    @Query('limit') limit: number,
   ) {
+    console.log(request.user.userId);
     return this.wallpaperService.getFavourites(
       request.user.userId,
       page,
       limit,
     );
   }
+
+  @Delete(':id')
+  @UseGuards(AuthGuard)
+  @SkipThrottle()
+  async deleteFavourite(
+    @Req() request: Request,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.wallpaperService.removeFromFavourites(request.user.userId, id);
+  }
+
+  @Post()
+  @UseGuards(AuthGuard)
+  @SkipThrottle()
+  async addToFavourite(
+    @Req() request: Request,
+    @Body() favouriteDto: AddToFavouriteDto,
+  ) {
+    return this.wallpaperService.favouriteWallpaper(
+      request.user.userId,
+      favouriteDto,
+    );
+  }
+
   /*   @Get('download')
   @UseGuards(AuthGuard)
   async downloadImage(

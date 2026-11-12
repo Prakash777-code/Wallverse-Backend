@@ -16,7 +16,7 @@ import { GetWallpaperDto } from '../../wallpapers/dtos/getWallpaper.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { AuthRequest } from '../authRequest';
-import { MobileFavouriteDto } from '../../wallpapers/dtos/favourite.dto';
+import { AddToFavouriteDto } from '../../wallpapers/dtos/favourite.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { MobileUploadDto } from '../../wallpapers/dtos/upload.dto';
 import { WallpaperService } from '../../wallpapers/wallpaper.service';
@@ -53,7 +53,7 @@ export class MobileWallpaperController {
   @SkipThrottle()
   async favouriteWallpaper(
     @Req() request: AuthRequest,
-    @Body() favouriteDto: MobileFavouriteDto,
+    @Body() favouriteDto: AddToFavouriteDto,
   ) {
     return this.wallpaperService.favouriteWallpaper(
       request.user.userId,
