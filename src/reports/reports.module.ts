@@ -6,7 +6,7 @@ import { EmailService } from '../mobile/auth/email.service';
 
 @Module({
   controllers: [ReportsController],
-  providers: [ReportsService, PrismaService, EmailService,],
-  exports: [ReportsService],
+  providers: [ReportsService, PrismaService, EmailService],
+  exports: [ReportsService, ReportsModule],
 })
 export class ReportsModule {}

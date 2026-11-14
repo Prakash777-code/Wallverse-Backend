@@ -19,6 +19,7 @@ import { VerifyOtpDto } from './dtos/verifyOtp.dto';
 import { ResetPasswordDto } from './dtos/resetPassword.do';
 import { MobileJwtPaylod } from '../interfaces/mobilePaylod';
 import { JwtPaylod } from '../../web/auth/interfaces/jwt.payload';
+import { use } from 'passport';
 
 @Injectable()
 export class MobileAuthService {
@@ -102,6 +103,7 @@ export class MobileAuthService {
     return {
       accessToken,
       refreshToken,
+      role: user.role,
     };
   }
 
@@ -317,9 +319,9 @@ export class MobileAuthService {
       },
       data: {
         password: hashedPassword,
-        sessionVerison:{
-          increment:1
-        }
+        sessionVerison: {
+          increment: 1,
+        },
       },
     });
     return {

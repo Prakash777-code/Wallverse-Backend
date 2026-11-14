@@ -75,4 +75,42 @@ export class ReportsService {
       throw error;
     }
   }
+
+  async getReports(page: number, limit: number) {
+    if (!page || !limit) {
+      throw new BadRequestException('Page and limit are required');
+    }
+    if (page < 1 || limit < 1) {
+      throw new BadRequestException('Page and limit cannot be less than one ');
+    }
+    const skip = (page - 1) * limit;
+    const totalResults = await this.prisma.reports.count();
+    const reports = await this.prisma.reports.findMany({
+      skip: skip,
+      take: limit,
+      select: {
+        id: true,
+        reporterId: true,
+        post: {
+          select: {
+            imageUrl: true,
+          },
+        },
+        user: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        category: true,
+        description: true,
+        created_at: true,
+      },
+    });
+    return {
+      success: true,
+      reports: reports,
+      totalResults: totalResults,
+    };
+  }
 }
