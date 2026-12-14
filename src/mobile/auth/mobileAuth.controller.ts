@@ -1,5 +1,5 @@
 import { Body, Controller, Post, Req } from '@nestjs/common';
-import { MobileAuthService } from './mobileAuthService';
+import { AuthService } from '../../auth/authService';
 import { MobileRegisterDto } from './dtos/register.sto';
 import { MobileLoginDto } from './dtos/login.dto';
 import { UpdatePasswordDto } from './dtos/update_password.dto';
@@ -9,7 +9,7 @@ import { SkipThrottle, Throttle } from '@nestjs/throttler';
 
 @Controller('mobile/auth')
 export class MobileAuthController {
-  constructor(private authServie: MobileAuthService) {}
+  constructor(private authServie: AuthService) {}
 
   @Post('register')
   async register(@Body() registerDto: MobileRegisterDto) {
@@ -19,6 +19,7 @@ export class MobileAuthController {
   @Post('login')
   @SkipThrottle()
   async login(@Body() loginDto: MobileLoginDto) {
+    console.log('LOGIN HIT');
     return this.authServie.login(loginDto);
   }
 

@@ -12,30 +12,29 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { MobilePexelsQueryDto } from './dtos/query.dto';
-import { MobileWallpaperService } from './wallpaper.service';
+import { GetWallpaperDto } from '../../wallpapers/dtos/getWallpaper.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { AuthRequest } from '../authRequest';
-import { MobileFavouriteDto } from './dtos/favourite.dto';
+import { AddToFavouriteDto } from '../../wallpapers/dtos/favourite.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { MobileUploadDto } from './dtos/upload.dto';
+import { MobileUploadDto } from '../../wallpapers/dtos/upload.dto';
+import { WallpaperService } from '../../wallpapers/wallpaper.service';
+import { SaveDownloadDto } from '../../wallpapers/dtos/saveDownload.dto';
 
 @Controller('mobile/wallpaper')
 @UseGuards(AuthGuard('jwt'))
 export class MobileWallpaperController {
-  constructor(private wallpaperService: MobileWallpaperService) {}
+  constructor(private wallpaperService: WallpaperService) {}
 
   @Get()
   @SkipThrottle()
   async getWallpapers(
-    @Query() pexelsQueryDto: MobilePexelsQueryDto,
+    @Query() pexelsQueryDto: GetWallpaperDto,
     @Req() request: AuthRequest,
   ) {
-    return this.wallpaperService.getWallpapers(
-      pexelsQueryDto,
-      request.user.userId,
-    );
+    console.log('GET WALLPAPER HIT');
+    return this.wallpaperService.getWallpapers(pexelsQueryDto);
   }
 
   @Get('favourites')
@@ -56,7 +55,7 @@ export class MobileWallpaperController {
   @SkipThrottle()
   async favouriteWallpaper(
     @Req() request: AuthRequest,
-    @Body() favouriteDto: MobileFavouriteDto,
+    @Body() favouriteDto: AddToFavouriteDto,
   ) {
     return this.wallpaperService.favouriteWallpaper(
       request.user.userId,
@@ -86,7 +85,6 @@ export class MobileWallpaperController {
     return this.wallpaperService.getCommunityWallpapers(
       Number(page),
       Number(limit),
-      request.user.userId,
     );
   }
 
@@ -200,5 +198,21 @@ export class MobileWallpaperController {
       request.user.userId,
       wallpaperId,
     );
+  }
+
+  @Get('downloads')
+  @SkipThrottle()
+  async getDownloads(
+    @Req() req: AuthRequest,
+    @Query('page') page: number,
+    @Query('limit') limit: number,
+  ) {
+    return this.wallpaperService.getDownloads(req.user.userId, page, limit);
+  }
+
+  @Post('save-download')
+  async saveDownloads(@Req() req: AuthRequest, @Body() dto: SaveDownloadDto) {
+    console.log('SAVE HIT ', dto);
+    return this.wallpaperService.saveDownloadRecord(req.user.userId, dto);
   }
 }

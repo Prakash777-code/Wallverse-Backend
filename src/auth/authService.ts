@@ -3,26 +3,24 @@ import {
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
-  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import { MobileRegisterDto } from './dtos/register.sto';
+import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
-import { MobileLoginDto } from './dtos/login.dto';
 import { JwtService } from '@nestjs/jwt';
-import { checkPassword } from './helper/password_helper';
-import { UpdatePasswordDto } from './dtos/update_password.dto';
+import { checkPassword } from '../mobile/auth/helper/password_helper';
+import { UpdatePasswordDto } from '../mobile/auth/dtos/update_password.dto';
 import { randomInt } from 'crypto';
-import { EmailService } from './email.service';
-import { VerifyOtpDto } from './dtos/verifyOtp.dto';
-import { ResetPasswordDto } from './dtos/resetPassword.do';
-import { MobileJwtPaylod } from '../interfaces/mobilePaylod';
-import { JwtPaylod } from '../../web/auth/interfaces/jwt.payload';
-import { use } from 'passport';
+import { EmailService } from '../mobile/auth/email.service';
+import { VerifyOtpDto } from '../mobile/auth/dtos/verifyOtp.dto';
+import { ResetPasswordDto } from '../mobile/auth/dtos/resetPassword.do';
+import { MobileJwtPaylod } from '../mobile/interfaces/mobilePaylod';
+import { JwtPaylod } from '../web/auth/interfaces/jwt.payload';
+import { RegisterDto } from './dtos/register.dto';
+import { LoginDto } from './dtos/login.dto';
 
 @Injectable()
-export class MobileAuthService {
+export class AuthService {
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
@@ -31,7 +29,7 @@ export class MobileAuthService {
 
   readonly CURRENT_PASSWORD_VERSION = 2;
 
-  async register(registerDto: MobileRegisterDto) {
+  async register(registerDto: RegisterDto) {
     const { name, email, password } = registerDto;
     const exists = await this.prisma.user.findUnique({
       where: {
@@ -67,13 +65,14 @@ export class MobileAuthService {
     };
   }
 
-  async login(loginDto: MobileLoginDto) {
+  async login(loginDto: LoginDto) {
     const { email, password } = loginDto;
     const user = await this.prisma.user.findUnique({
       where: {
         email,
       },
     });
+    console.log('Login', loginDto);
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -137,6 +136,7 @@ export class MobileAuthService {
     const newAccessToken = await this.jwtService.signAsync(
       {
         userId: paylod.userId,
+        role: paylod.role,
         sessionVersion: user.sessionVerison,
       },
       {
@@ -213,6 +213,7 @@ export class MobileAuthService {
       },
     });
     const otp = randomInt(100000, 1000000).toString();
+    console.log('OTP ', otp);
     const otpHash = await bcrypt.hash(otp, 10);
     await this.prisma.otp.create({
       data: {
@@ -236,6 +237,7 @@ export class MobileAuthService {
 
   async verifyOtp(verifyOtpDto: VerifyOtpDto) {
     const { otp, email } = verifyOtpDto;
+    console.log('OTP RECIEVED ', otp);
     if (!otp || !email) {
       throw new BadRequestException('OTP and email are required');
     }

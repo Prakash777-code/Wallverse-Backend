@@ -1,7 +1,7 @@
 import { Type } from "class-transformer";
 import { IsInt, IsNotEmpty, IsNumber, IsString, Min } from "class-validator";
 
-export class MobileFavouriteDto {
+export class AddToFavouriteDto {
   @IsNumber()
   @Type(() => Number)
   @IsInt()

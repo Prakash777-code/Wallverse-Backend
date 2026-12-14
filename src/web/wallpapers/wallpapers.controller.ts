@@ -4,100 +4,172 @@ import {
   Controller,
   Delete,
   Get,
-  Inject,
   Param,
   ParseIntPipe,
   Post,
   Query,
   Req,
-  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { PexelsQueryDto } from './dto/pexels.quer.dto';
-import { WallpaperService } from './wallpapers.service';
+import { GetWallpaperDto } from './dto/getWallpaper.dto';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
-import type { Response } from 'express';
 import type { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import type { Cache } from 'cache-manager';
-import { DeleteDownloadDto } from './dto/deleteDownload.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UploadDto } from './dto/upload.dto';
 import type {} from 'multer';
+import { WallpaperService } from '../../wallpapers/wallpaper.service';
+import { AddToFavouriteDto } from '../../wallpapers/dtos/favourite.dto';
+import { SaveDownloadDto } from '../../wallpapers/dtos/saveDownload.dto';
+import { ReportDto } from '../../reports/dtos/report.dto';
+import { ReportsService } from '../../reports/reports.service';
 
-@Controller('pexels')
+@Controller('wallpaper')
 export class WallpapersController {
   constructor(
-    private pexlesService: WallpaperService,
-    @Inject(CACHE_MANAGER) private cacheManager: Cache,
+    private wallpaperService: WallpaperService,
+    private reportService: ReportsService,
+
   ) {}
 
   @Get()
   @SkipThrottle()
-  async getWallpapers(@Query() pexelsQueryDto: PexelsQueryDto) {
-    return this.pexlesService.getWallpapers(pexelsQueryDto);
+  async getWallpapers(@Query() pexelsQueryDto: GetWallpaperDto) {
+    console.log(pexelsQueryDto);
+    return this.wallpaperService.getWallpapers(pexelsQueryDto);
   }
 
-  @Get('download')
+  @Get('favourites')
+  @SkipThrottle()
   @UseGuards(AuthGuard)
-  async downloadImage(
-    @Query('url') url: string,
-    @Query('wallpaperId') wallpaperId: string,
-    @Query('photographer') photographer: string,
-    @Res() response: Response,
+  async getFavouriteWallpapers(
     @Req() request: Request,
+    @Query('page') page: number,
+    @Query('limit') limit: number,
   ) {
-    console.log('Reached download controller');
-    console.log('URL:', url);
-    console.log('USER:', request.user);
-    console.log('Wallpaper ID:', wallpaperId);
-    console.log('Photographer:', photographer);
-    console.log('Reached download controller');
-
-    const image = await this.pexlesService.downloadImage(url);
-
-    await this.cacheManager.del(`downloads:${request.user.userId}`);
-
-    await this.pexlesService.createDownload(
+    console.log(request.user.userId);
+    return this.wallpaperService.getFavourites(
       request.user.userId,
-      url,
-      wallpaperId,
-      photographer,
+      page,
+      limit,
     );
-
-    await this.cacheManager.del(`profile:${request.user.userId}`);
-
-    console.log('Created download record');
-
-    response.set({
-      'Content-Type': 'image/jpeg',
-      'Content-Disposition': 'attachment; filename="wallverse.jpg"',
-    });
-
-    response.send(image);
   }
 
-  @Get('downloaded')
+  @Delete('unfavourite/:id')
   @UseGuards(AuthGuard)
-  async getDownloads(@Req() request: Request) {
-    console.log('Reached download');
-    return this.pexlesService.getDownloads(request.user.userId);
-  }
-
-  @Delete('download')
-  @UseGuards(AuthGuard)
-  async removeDownloadImage(
+  @SkipThrottle()
+  async deleteFavourite(
     @Req() request: Request,
-    @Body() dto: DeleteDownloadDto,
+    @Param('id', ParseIntPipe) id: number,
   ) {
-    await this.cacheManager.del(`downloads:${request.user.userId}`);
-    return this.pexlesService.removeDownloadImage(
+    return this.wallpaperService.removeFromFavourites(request.user.userId, id);
+  }
+
+  @Post()
+  @UseGuards(AuthGuard)
+  @SkipThrottle()
+  async addToFavourite(
+    @Req() request: Request,
+    @Body() favouriteDto: AddToFavouriteDto,
+  ) {
+    return this.wallpaperService.favouriteWallpaper(
       request.user.userId,
-      dto.wallpaperId,
-      dto.imageUrl,
+      favouriteDto,
+    );
+  }
+
+  @UseGuards(AuthGuard)
+  @Get('community')
+  async getCommunityWallpapers(
+    @Query('page') page: string,
+    @Query('limit') limit: string,
+  ) {
+    console.log('REACHED GET COMMUNITY');
+
+    return this.wallpaperService.getCommunityWallpapers(
+      Number(page) || 1,
+      Number(limit) || 10,
+    );
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('like/:id')
+  async likePost(@Param('id', ParseIntPipe) id: number, @Req() req: Request) {
+    return this.wallpaperService.likePost(id, req.user.userId);
+  }
+
+  @Delete('unlike/:id')
+  @UseGuards(AuthGuard)
+  async unlike(@Req() req: Request, @Param('id', ParseIntPipe) id: number) {
+    console.log('UNLIKE ROUTE HIT:', id);
+    return this.wallpaperService.unlikePost(id, req.user.userId);
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('liked')
+  @SkipThrottle()
+  async getLikedWallpaperIds(
+    @Req() req: Request,
+    @Body('ids') wallpaperIds: number[],
+  ) {
+    return this.wallpaperService.getLikedCommunityWallpaperIds(
+      req.user.userId,
+      wallpaperIds,
+    );
+  }
+
+  @UseGuards(AuthGuard)
+  @SkipThrottle()
+  @Post('favourite-ids')
+  async getFavouriteIds(@Req() req: Request, @Body('ids') ids: number[]) {
+    console.log('IDS RECIEVED ', ids);
+    return this.wallpaperService.getFavouriteIds(req.user.userId, ids);
+  }
+
+  @Post('generate')
+  @UseGuards(AuthGuard)
+  async generateWallpaper(@Req() req: Request, @Body('prompt') prompt: string) {
+    return this.wallpaperService.generateImage(req.user.userId, prompt);
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('save-download')
+  @SkipThrottle()
+  async saveDownload(@Req() request: Request, @Body() dto: SaveDownloadDto) {
+    return this.wallpaperService.saveDownloadRecord(request.user.userId, dto);
+  }
+
+  @UseGuards(AuthGuard)
+  @SkipThrottle()
+  @Delete('post/:id')
+  async deletePost(
+    @Req() requets: Request,
+    @Param('id', ParseIntPipe) postId: number,
+  ) {
+    return this.wallpaperService.deletePost(requets.user.userId, postId);
+  }
+
+  @Get('profile')
+  @UseGuards(AuthGuard)
+  @SkipThrottle()
+  async getProfile(@Req() request: Request) {
+    console.log('PROFILE ID RECEIVED', request.user.userId);
+    return this.wallpaperService.getUserProfile(request.user.userId);
+  }
+
+  @Get('notification')
+  @UseGuards(AuthGuard)
+  async getNotification(
+    @Req() req: Request,
+    @Query('page') page: number,
+    @Query('limit') limit: number,
+  ) {
+    return this.wallpaperService.getUserNotification(
+      req.user.userId,
+      page,
+      limit,
     );
   }
 
@@ -127,28 +199,38 @@ export class WallpapersController {
     console.log('BODY:', uploadDto);
     console.log('USER:', req.user);
 
-    return this.pexlesService.uploadWallpaper(
+    return this.wallpaperService.uploadWallpaper(
       image,
       uploadDto,
       req.user.userId,
     );
   }
 
-  @Get('uploaded')
   @UseGuards(AuthGuard)
-  async getAllUploadedWallpapers() {
-    return this.pexlesService.getAllUploadedWallpapers();
+  @SkipThrottle()
+  @Post('report')
+  async reportPost(@Req() req: Request, @Body() dto: ReportDto) {
+    return this.reportService.reportPost(dto, req.user.userId);
   }
 
-  @Delete('upload/:id')
   @UseGuards(AuthGuard)
-  async deleteUpload(
-    @Param('id', ParseIntPipe) wallpaperId: number,
-    @Req() request: Request,
+  @SkipThrottle()
+  @Get('downloads')
+  async getDownloads(
+    @Req() req: Request,
+    @Query('page') page: string,
+    @Query('limit') limit: string,
   ) {
-    console.log('Reached delete function');
-    console.log('WallpaperId: ', wallpaperId);
-    console.log('UserId: ', request.user.userId);
-    return this.pexlesService.deleteUpload(request.user.userId, wallpaperId);
+    return this.wallpaperService.getDownloads(
+      req.user.userId,
+      Number(page),
+      Number(limit),
+    );
+  }
+
+  @Get('me')
+  @UseGuards(AuthGuard)
+  async getMe(@Req() req: Request) {
+    return this.wallpaperService.me(req.user.userId);
   }
 }

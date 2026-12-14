@@ -80,6 +80,7 @@ model UploadedWallpapers {
   imageUrl     String
   userName     String
   imageHash    String         @unique
+  publicId     String?
   createdAt    DateTime       @default(now())
   user         User           @relation(fields: [userId], references: [id])
   likes        Likes[]

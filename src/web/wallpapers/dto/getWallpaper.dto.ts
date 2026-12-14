@@ -1,8 +1,14 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 
-export class MobilePexelsQueryDto {
+export class GetWallpaperDto {
+
   @IsString()
+  @IsNotEmpty()
+  device!:string
+
+  @IsString()
+  @IsNotEmpty()
   query!: string;
 
   @IsNumber()

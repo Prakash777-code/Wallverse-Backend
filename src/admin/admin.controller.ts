@@ -7,14 +7,20 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+
 import { AdminService } from './admin.service';
+import { GetReportDto } from './dtos/getReport.dto';
+import { AuthGuard } from '@nestjs/passport';
+import { AdminGuard } from './strategy/adminGuardStrategy';
+import { SkipThrottle } from '@nestjs/throttler';
+
 import { RoleGuard } from '../web/auth/roleGuard';
 import * as authRequest from '../mobile/authRequest';
 import type { AuthRequest } from '../mobile/authRequest';
 import { ReportsService } from '../reports/reports.service';
 
 @Controller('admin')
-@UseGuards(RoleGuard)
+@UseGuards(AuthGuard('jwt'), AdminGuard)
 export class AdminController {
   constructor(
     private adminService: AdminService,
@@ -22,11 +28,8 @@ export class AdminController {
   ) {}
 
   @Get('reports')
-  async getReports(
-    @Req() req: AuthRequest,
-    @Query() page: number,
-    @Query() limit: number,
-  ) {
-    return this.reportService.getReports(page, limit);
+  @SkipThrottle()
+  async getReports(@Query() getReportDto: GetReportDto) {
+    return this.adminService.getReports(getReportDto);
   }
 }

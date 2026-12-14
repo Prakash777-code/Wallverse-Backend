@@ -21,12 +21,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!user) {
       throw new UnauthorizedException();
     }
-    if (user.sessionVerison != payload.sessionVersion) {
+    if (user.sessionVerison !== payload.sessionVersion) {
       console.log('SESSION VERSION DID NOT MATCHED ');
       throw new UnauthorizedException();
     }
+    console.log('ROLE', payload.role);
+    console.log(payload.name, payload.role);
     return {
       userId: payload.userId,
+      role: payload.role,
     };
   }
 }
