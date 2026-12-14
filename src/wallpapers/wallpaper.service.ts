@@ -5,6 +5,7 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { GetWallpaperDto } from './dtos/getWallpaper.dto';
@@ -16,6 +17,8 @@ import { MobileUploadDto } from './dtos/upload.dto';
 import { Prisma } from '@prisma/client';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SaveDownloadDto } from './dtos/saveDownload.dto';
+import { v2 as cloudinary } from 'cloudinary';
 
 @Injectable()
 export class WallpaperService {
@@ -50,35 +53,39 @@ export class WallpaperService {
       };
     }
     const normalizeQuery = query.toLowerCase().trim();
-    const result = await fetch(
-      `https://api.pexels.com/v1/search?query=${normalizeQuery}&page=${page}&per_page=${perPage}`,
-      {
-        headers: {
-          Authorization: process.env.PEXELS_API_KEY!,
+    const apiKey = process.env.WALLHAVEN_API_KEY?.trim();
+    let result;
+    try {
+      result = await fetch(
+        `https://api.pexels.com/v1/search?query=${encodeURIComponent(normalizeQuery)}&per_page=16&page=${page}`,
+        {
+          headers: {
+            Authorization: process.env.PEXELS_API_KEY!,
+          },
         },
-      },
-    );
-    if (!result.ok) {
-      throw new Error('Failed to load wallpapers');
+      );
+    } catch (e) {
+      console.log('WALLPAPER API ERROR', e);
+      return;
     }
     const data = await result.json();
     const totalResults = data.total_results;
-    const webWallpapers = data.photos.map((wallpaper: any) => ({
+    const wallpapers = data.photos.map((wallpaper: any) => ({
       wallpaperId: wallpaper.id,
       imageUrl: wallpaper.src.landscape,
       photographer: wallpaper.photographer,
     }));
-    const mobileWallpapers = data.photos.map((photo: any) => ({
-      wallpaperId: photo.id,
-      imageUrl: photo.src.portrait,
-      photographer: photo.photographer,
+    const mobileWallpapers = data.photos.map((wallpaper: any) => ({
+      wallpaperId: wallpaper.id,
+      imageUrl: wallpaper.src.portrait,
+      photographer: wallpaper.photographer,
     }));
     const mobileRes = {
       data: mobileWallpapers,
       totalResults: totalResults,
     };
     const webRes = {
-      data: webWallpapers,
+      data: wallpapers,
       totalResults: totalResults,
     };
     if (device === 'mobile') {
@@ -113,7 +120,7 @@ export class WallpaperService {
     });
     const version =
       (await this.cacheManager.get<number>('favourite-cache')) ?? 1;
-    const key = `favourite:v${version}:page:${page}:limit:${limit}`;
+    const key = `favourite:v${version}:page:${page}:limit:${limit}:userId:${userId}`;
     const cachedData = await this.cacheManager.get(key);
     if (cachedData) {
       return {
@@ -133,6 +140,7 @@ export class WallpaperService {
         created_at: 'desc',
       },
     });
+    console.log('DATABASE FAVOURITES:', favourites);
     await this.cacheManager.set(key, favourites);
     return {
       source: 'Database',
@@ -213,7 +221,7 @@ export class WallpaperService {
     };
   }
 
-  async getCommunityWallpapers(page: number, limit: number, userId: number) {
+  async getCommunityWallpapers(page: number, limit: number) {
     if (!page || !limit) {
       return new BadRequestException('Page and limit cannot be empty');
     }
@@ -347,6 +355,9 @@ export class WallpaperService {
         message: 'Image is required',
       };
     }
+    if (!uploadDto.title) {
+      throw new BadRequestException('Title is required');
+    }
     const imageHash = createHash('sha256').update(image.buffer).digest('hex');
     const existing = await this.prisma.uploadedWallpapers.findUnique({
       where: {
@@ -356,7 +367,6 @@ export class WallpaperService {
     if (existing) {
       throw new ConflictException('This wallpaper has been already uploaded');
     }
-    const res = await this.cloudinaryService.uploadWallpaper(image);
     const user = await this.prisma.user.findUnique({
       where: {
         id: userId,
@@ -365,31 +375,44 @@ export class WallpaperService {
         name: true,
       },
     });
-    await this.prisma.uploadedWallpapers.create({
-      data: {
-        userId: userId,
-        title: uploadDto.title,
-        imageUrl: res.secure_url,
-        userName: user!.name,
-        imageHash: imageHash,
-      },
-    });
-    await this.cacheManager.del(`profile:${userId}`);
-    await this.invalidateCommunityCache();
-    return {
-      message: 'Wallpaper uploaded',
-    };
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    let public_id;
+    try {
+      const res = await this.cloudinaryService.uploadWallpaper(image);
+      public_id = res.public_id;
+      await this.prisma.uploadedWallpapers.create({
+        data: {
+          userId: userId,
+          title: uploadDto.title,
+          imageUrl: res.secure_url,
+          userName: user!.name,
+          publicId: res.public_id,
+          imageHash: imageHash,
+        },
+      });
+      console.log('PUBLIC ID: ', res.public_id);
+      await this.cacheManager.del(`profile:${userId}`);
+      const cachedProfile = await this.cacheManager.get(`profile:${userId}`);
+      console.log('PROFILE CACHE AFTER DELETE:', cachedProfile);
+      await this.invalidateCommunityCache();
+    } catch (error) {
+      if (public_id) {
+        try {
+          const del = await cloudinary.uploader.destroy(public_id);
+        } catch (deleteError) {
+          console.log('COUDINARY DELETE ERROR ', deleteError);
+        }
+      }
+      console.error('Post upload failed:', error);
+      throw new InternalServerErrorException(
+        'Failed to upload post, please try again',
+      );
+    }
   }
 
   async getUserProfile(userId: number) {
-    const key = `profile:${userId}`;
-    const cachedData = await this.cacheManager.get(key);
-    if (cachedData) {
-      return {
-        source: 'Cache',
-        data: cachedData,
-      };
-    }
     const user = await this.prisma.user.findUnique({
       where: {
         id: userId,
@@ -398,11 +421,13 @@ export class WallpaperService {
         id: true,
         name: true,
         email: true,
+        plan: true,
         created_at: true,
         _count: {
           select: {
             favourites: true,
             uploadedWallpapers: true,
+            downloads: true,
           },
         },
         uploadedWallpapers: {
@@ -411,22 +436,34 @@ export class WallpaperService {
             imageUrl: true,
             title: true,
           },
+          orderBy: {
+            createdAt: 'desc',
+          },
+        },
+        aiGenerated: {
+          select: {
+            prompt: true,
+          },
         },
       },
     });
     if (!user) {
+      console.log(user, 'Dont exists');
       throw new BadRequestException('User not exists');
     }
+    console.log('UPLOADED WALLPAPERS:', user.uploadedWallpapers);
     const profile = {
       userId: user.id,
       name: user.name,
       email: user.email,
       memberSince: user.created_at,
+      plan: user.plan,
       totalFavourites: user._count.favourites,
+      downloads: user._count.downloads,
       totalUploads: user._count.uploadedWallpapers,
+      prompts: user.aiGenerated,
       uploadedWallpapers: user.uploadedWallpapers,
     };
-    await this.cacheManager.set(key, profile);
     return {
       source: 'Database',
       data: profile,
@@ -434,6 +471,7 @@ export class WallpaperService {
   }
 
   async deletePost(userId: number, postId: number) {
+    console.log('REACHED DELETE POST');
     if (!postId) {
       throw new BadRequestException('Post id is missing');
     }
@@ -456,6 +494,14 @@ export class WallpaperService {
         },
       },
     });
+    if (exists.publicId) {
+      const result = await cloudinary.uploader.destroy(exists.publicId);
+      console.log('DELETE RESULT ', result);
+      if (result.result !== 'ok' && result.result !== 'not found') {
+        console.log('PUBLIC ID NOT FOUND');
+        throw new InternalServerErrorException('Cloudinary deletion failed');
+      }
+    }
     await this.cacheManager.del(`profile:${userId}`);
     return {
       message: 'Post deleted',
@@ -550,6 +596,7 @@ export class WallpaperService {
       },
     });
     if (!isPost) {
+      console.log('POST DO NOT EXISTS', postId);
       throw new NotFoundException('Post not found');
     }
     const isLiked = await this.prisma.likes.findUnique({
@@ -646,11 +693,14 @@ export class WallpaperService {
   }
 
   async getFavouriteIds(userId: number, wallpaperIds: number[]) {
+    if (!wallpaperIds) {
+      return new BadRequestException('Wallpaper ids cannot be empty');
+    }
     const ids = await this.prisma.favourites.findMany({
       where: {
         userId: userId,
         wallpaperId: {
-          in: wallpaperIds.map((id) => BigInt(id)),
+          in: wallpaperIds.filter((id) => id != null).map((id) => BigInt(id)),
         },
       },
       select: {
@@ -675,7 +725,84 @@ export class WallpaperService {
       },
     });
     return {
+      success: true,
       data: ids.map((id) => id.postId),
+    };
+  }
+
+  async saveDownloadRecord(userId: number, saveDownloadDto: SaveDownloadDto) {
+    const { wallpaperId, imageUrl, photographer } = saveDownloadDto;
+    if (!wallpaperId || !imageUrl || !photographer) {
+      throw new BadRequestException(
+        'Wallpaper id, image url and photographer cannot be empty',
+      );
+    }
+    const exists = await this.prisma.wallpaperDownload.findFirst({
+      where: {
+        userId: userId,
+        wallpaperId: wallpaperId.toString(),
+      },
+    });
+    if (exists) {
+      console.log(exists);
+      throw new ConflictException('Record already exists');
+    }
+    const save = await this.prisma.wallpaperDownload.create({
+      data: {
+        wallpaperId: wallpaperId.toString(),
+        imageUrl: imageUrl,
+        photographer: photographer,
+        userId: userId,
+      },
+    });
+    await this.invalidatDownloadCache();
+    console.log(save);
+    return {
+      success: true,
+    };
+  }
+
+  async getDownloads(userId: number, page: number, limit: number) {
+    if (!page || !limit) {
+      throw new BadRequestException('Page and limit are required');
+    }
+    if (page < 1 || limit < 1) {
+      throw new BadRequestException('Page and limit cannot be less than one');
+    }
+    const version =
+      (await this.cacheManager.get<number>('download-cache')) ?? 1;
+    const key = `userId:${userId}v:${version}:page:${page}:limit:${limit}`;
+    const cacheData = await this.cacheManager.get(key);
+    if (cacheData) {
+      return {
+        sucess: true,
+        source: 'Cache',
+        data: cacheData,
+      };
+    }
+    const skip = (page - 1) * limit;
+    const totalResults = await this.prisma.wallpaperDownload.count({
+      where: { userId: userId },
+    });
+    const downloads = await this.prisma.wallpaperDownload.findMany({
+      skip: skip,
+      take: limit,
+      where: {
+        userId: userId,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+    const res = {
+      downloads,
+      totalResults,
+    };
+    await this.cacheManager.set(key, res);
+    return {
+      success: true,
+      data: res,
+      totalResults: totalResults,
     };
   }
 
@@ -695,5 +822,22 @@ export class WallpaperService {
     const version =
       (await this.cacheManager.get<number>('notification-cache')) ?? 1;
     await this.cacheManager.set('notification-cache', version + 1);
+  }
+
+  async invalidatDownloadCache() {
+    const version =
+      (await this.cacheManager.get<number>('download-cache')) ?? 1;
+    await this.cacheManager.set('download-cache', version + 1);
+  }
+
+  async me(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+    });
+    return {
+      user,
+    };
   }
 }

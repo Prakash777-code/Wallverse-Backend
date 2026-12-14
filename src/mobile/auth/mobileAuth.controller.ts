@@ -19,6 +19,7 @@ export class MobileAuthController {
   @Post('login')
   @SkipThrottle()
   async login(@Body() loginDto: MobileLoginDto) {
+    console.log('LOGIN HIT');
     return this.authServie.login(loginDto);
   }
 

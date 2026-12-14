@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   Post,
   Put,
   Req,
@@ -12,6 +13,7 @@ import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { AuthService } from '../../auth/authService';
 import { LoginDto } from '../../auth/dtos/login.dto';
 import { RegisterDto } from '../../auth/dtos/register.dto';
+import { AuthGuard } from '@nestjs/passport';
 
 @Controller('auth')
 export class AuthController {
@@ -50,6 +52,7 @@ export class AuthController {
     });
     return {
       message: 'Logged in successfully',
+      role: result.role,
     };
   }
 

@@ -136,6 +136,7 @@ export class AuthService {
     const newAccessToken = await this.jwtService.signAsync(
       {
         userId: paylod.userId,
+        role: paylod.role,
         sessionVersion: user.sessionVerison,
       },
       {
@@ -212,6 +213,7 @@ export class AuthService {
       },
     });
     const otp = randomInt(100000, 1000000).toString();
+    console.log('OTP ', otp);
     const otpHash = await bcrypt.hash(otp, 10);
     await this.prisma.otp.create({
       data: {
@@ -235,6 +237,7 @@ export class AuthService {
 
   async verifyOtp(verifyOtpDto: VerifyOtpDto) {
     const { otp, email } = verifyOtpDto;
+    console.log('OTP RECIEVED ', otp);
     if (!otp || !email) {
       throw new BadRequestException('OTP and email are required');
     }

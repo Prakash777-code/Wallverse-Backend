@@ -11,7 +11,6 @@ import { APP_GUARD } from '@nestjs/core';
 import { MobileModule } from './mobile/mobile.module';
 import { ReportsModule } from './reports/reports.module';
 import { AuthModule } from './web/auth/auth.module';
-import { FavouritesModule } from './web/favourites/favourites.module';
 import { AiModule } from './web/ai/ai.module';
 import { AdminModule } from './admin/admin.module';
 
@@ -19,7 +18,6 @@ import { AdminModule } from './admin/admin.module';
   imports: [
     PrismaModule,
     AuthModule,
-    FavouritesModule,
     WallpapersModule,
     CacheModule.register({ isGlobal: true, ttl: 30 * 60 * 1000 }),
     ThrottlerModule.forRoot({

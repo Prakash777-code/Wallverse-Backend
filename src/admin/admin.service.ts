@@ -41,7 +41,7 @@ export class AdminService {
         created_at: true,
       },
       orderBy: {
-        created_at: 'asc',
+        created_at: 'desc',
       },
     });
     return {
@@ -50,5 +50,37 @@ export class AdminService {
       status: status,
       totalReports: totalReports,
     };
+  }
+
+  async getDashBoard() {
+    try {
+      const [
+        totalReports,
+        totalPendingReport,
+        totalUsers,
+        totalUploadedWallpapers,
+      ] = await Promise.all([
+        this.prisma.reports.count(),
+        this.prisma.reports.count({
+          where: {
+            status: 'PENDING',
+          },
+        }),
+        this.prisma.user.count(),
+        this.prisma.uploadedWallpapers.count(),
+      ]);
+      return {
+        totalReports: totalReports,
+        totalPendingReport: totalPendingReport,
+        totalUsers: totalUsers,
+        totalUploadedWallpapers: totalUploadedWallpapers,
+      };
+    } catch (e) {
+      console.log(e);
+      return {
+        success: false,
+        message: 'Internal server error',
+      };
+    }
   }
 }

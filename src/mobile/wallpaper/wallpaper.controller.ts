@@ -20,6 +20,7 @@ import { AddToFavouriteDto } from '../../wallpapers/dtos/favourite.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { MobileUploadDto } from '../../wallpapers/dtos/upload.dto';
 import { WallpaperService } from '../../wallpapers/wallpaper.service';
+import { SaveDownloadDto } from '../../wallpapers/dtos/saveDownload.dto';
 
 @Controller('mobile/wallpaper')
 @UseGuards(AuthGuard('jwt'))
@@ -32,6 +33,7 @@ export class MobileWallpaperController {
     @Query() pexelsQueryDto: GetWallpaperDto,
     @Req() request: AuthRequest,
   ) {
+    console.log('GET WALLPAPER HIT');
     return this.wallpaperService.getWallpapers(pexelsQueryDto);
   }
 
@@ -83,7 +85,6 @@ export class MobileWallpaperController {
     return this.wallpaperService.getCommunityWallpapers(
       Number(page),
       Number(limit),
-      request.user.userId,
     );
   }
 
@@ -197,5 +198,21 @@ export class MobileWallpaperController {
       request.user.userId,
       wallpaperId,
     );
+  }
+
+  @Get('downloads')
+  @SkipThrottle()
+  async getDownloads(
+    @Req() req: AuthRequest,
+    @Query('page') page: number,
+    @Query('limit') limit: number,
+  ) {
+    return this.wallpaperService.getDownloads(req.user.userId, page, limit);
+  }
+
+  @Post('save-download')
+  async saveDownloads(@Req() req: AuthRequest, @Body() dto: SaveDownloadDto) {
+    console.log('SAVE HIT ', dto);
+    return this.wallpaperService.saveDownloadRecord(req.user.userId, dto);
   }
 }

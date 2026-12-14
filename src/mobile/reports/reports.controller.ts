@@ -4,7 +4,6 @@ import { ReportDto } from '../../reports/dtos/report.dto';
 import type { AuthRequest } from '../authRequest';
 import { AuthGuard } from '@nestjs/passport';
 import { Throttle } from '@nestjs/throttler';
-import { JwtStrategy } from '../jwtStrategy';
 
 @Controller('mobile')
 @UseGuards(AuthGuard('jwt'))

@@ -12,10 +12,10 @@ export class AdminGuard implements CanActivate {
     const user = request.user;
 
     if (user.role !== 'ADMIN') {
-      console.log(user, " Is not admin")
+      console.log(user.name, ' Is not admin');
       throw new ForbiddenException('Cannot access this service');
     }
-    console.log(user, " Is admin")
+    console.log(user, ' Is admin');
     return true;
   }
 }
