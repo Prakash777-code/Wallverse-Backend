@@ -31,7 +31,6 @@ export class WallpapersController {
   constructor(
     private wallpaperService: WallpaperService,
     private reportService: ReportsService,
-
   ) {}
 
   @Get()
@@ -49,7 +48,8 @@ export class WallpapersController {
     @Query('page') page: number,
     @Query('limit') limit: number,
   ) {
-    console.log(request.user.userId);
+    console.log('GET FAVOURITES HIT ');
+    console.log('USER ID IN WHILE GETTING FAVOURITES', request.user.userId);
     return this.wallpaperService.getFavourites(
       request.user.userId,
       page,

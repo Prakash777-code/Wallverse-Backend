@@ -14,10 +14,10 @@ export class AuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
     const token = request.cookies.accessToken;
-    console.log(token);
+    console.log('TOKEN IN AUTHGUARD', token);
     if (!token) {
       console.log('NO ACCESS TOKEN');
-      throw new UnauthorizedException('Access token is missing');
+      throw new UnauthorizedException('Access token is missing in AuthGuard');
     }
     try {
       const decoded = await this.jwtService.verifyAsync<JwtPaylod>(token, {

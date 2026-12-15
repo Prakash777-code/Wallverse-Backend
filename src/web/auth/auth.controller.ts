@@ -35,25 +35,33 @@ export class AuthController {
     @Body() loginDto: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ) {
+    console.log('LOGIN HIT');
     const result = await this.authService.login(loginDto);
-    res.cookie('accessToken', result.accessToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      maxAge: 60 * 5 * 1000,
-      path: '/',
-    });
-    res.cookie('refreshToken', result.refreshToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      maxAge: 60 * 60 * 24 * 7 * 1000,
-      path: '/',
-    });
-    return {
-      message: 'Logged in successfully',
-      role: result.role,
-    };
+    if (result.resetToken) {
+      return {
+        resetToken: result.resetToken,
+        passwordChangeRequired: true,
+      };
+    } else {
+      res.cookie('accessToken', result.accessToken, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'none',
+        maxAge: 60 * 5 * 1000,
+        path: '/',
+      });
+      res.cookie('refreshToken', result.refreshToken, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'none',
+        maxAge: 60 * 60 * 24 * 7 * 1000,
+        path: '/',
+      });
+      return {
+        message: 'Logged in successfully',
+        role: result.role,
+      };
+    }
   }
 
   @Post('refresh')

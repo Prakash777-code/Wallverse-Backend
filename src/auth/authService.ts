@@ -57,7 +57,6 @@ export class AuthService {
         name: name,
         email: email,
         password: hashedPassword,
-        passwordVersion: 2,
       },
     });
     return {
@@ -73,6 +72,7 @@ export class AuthService {
       },
     });
     console.log('Login', loginDto);
+    console.log('USER ', user);
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -85,20 +85,26 @@ export class AuthService {
       role: user.role,
       sessionVersion: user.sessionVerison,
     };
+    const resetToken = await this.jwtService.signAsync(payload, {
+      secret: process.env.JWT_RESET_SECRET,
+      expiresIn: '5m',
+    });
+    if (user.passwordVersion < this.CURRENT_PASSWORD_VERSION) {
+      return {
+        resetToken: resetToken,
+        passwordChangeRequired: true,
+      };
+    }
+    console.log('EXECUTION CONTINUING');
     const accessToken = await this.jwtService.signAsync(payload, {
       secret: process.env.JWT_SECRET,
       expiresIn: '5m',
     });
+    console.log('ACCESS TOKEN ISUUED ', accessToken);
     const refreshToken = await this.jwtService.signAsync(payload, {
       secret: process.env.JWT_REFRESH_SECRET,
       expiresIn: '7d',
     });
-    if (user.passwordVersion < this.CURRENT_PASSWORD_VERSION) {
-      return {
-        refreshToken: refreshToken,
-        passwordChangeRequired: true,
-      };
-    }
     return {
       accessToken,
       refreshToken,
